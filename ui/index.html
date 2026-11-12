@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>WorkBuddy Proxy 设置</title>
+  <style>
+    :root {
+      --bg: #f6f7fa; --card: #ffffff; --border: #e3e6ec;
+      --text: #24292f; --muted: #6e7781; --accent: #185fa5;
+      --ok: #1a7f37; --err: #cf222e; --mono: Consolas, "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 24px 32px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    header h1 { font-size: 18px; margin: 0; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #999; }
+    .dot.on { background: var(--ok); box-shadow: 0 0 6px rgba(26,127,55,.5); }
+    .dot.off { background: var(--err); }
+    .status-text { color: var(--muted); font-size: 13px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px; margin-bottom: 16px;
+    }
+    .card h2 { font-size: 14px; margin: 0 0 12px; color: var(--accent); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 7px 10px; border: 1px solid var(--border);
+      border-radius: 6px; font: 13px var(--mono); color: var(--text); background: #fff;
+    }
+    input:focus, select:focus { outline: 2px solid rgba(24,95,165,.25); border-color: var(--accent); }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; }
+    button {
+      padding: 8px 18px; border-radius: 7px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-size: 13px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { opacity: .92; color: #fff; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .spacer { flex: 1; }
+    #logbox {
+      background: #0d1117; color: #c9d1d9; border-radius: 8px;
+      font: 12px/1.5 var(--mono); padding: 12px; height: 220px;
+      overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+    }
+    .models { font-size: 12px; color: var(--muted); }
+    .models code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; font-family: var(--mono); }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; background: #1f2328; color: #fff;
+      padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .25s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="dot" id="dot"></span>
+      <h1>WorkBuddy Proxy</h1>
+      <span class="status-text" id="statusText">加载中…</span>
+      <span style="flex:1"></span>
+      <span class="status-text" id="baseUrlHint"></span>
+    </header>
+
+    <div class="toolbar">
+      <button class="primary" id="btnStart">启动代理</button>
+      <button id="btnStop">停止</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin-left:14px;cursor:pointer">
+        <input type="checkbox" id="autoLaunch" style="width:auto" />
+        开机自启动
+      </label>
+      <span class="spacer"></span>
+      <button id="btnOpenLogs">打开日志</button>
+      <button class="primary" id="btnSave">保存并应用</button>
+    </div>
+
+    <div class="card">
+      <h2>代理配置</h2>
+      <div class="grid">
+        <div>
+          <label>监听端口</label>
+          <input id="port" type="number" min="1" max="65535" />
+          <div class="hint">一般不用改；被占用时换一个即可</div>
+        </div>
+        <div>
+          <label>API Key（可选，一般留空）</label>
+          <input id="apiKey" type="text" placeholder="留空即可" />
+          <div class="hint">仅当想阻止同机其它程序调用时才需要设置</div>
+        </div>
+        <div>
+          <label>主模型（一般不用改）</label>
+          <input id="mainModel" type="text" list="modelList" />
+          <div class="hint">仅当客户端传 claude-* 名字时的兜底映射；CC GUI 里填的真实模型 id 直接透传</div>
+        </div>
+        <div>
+          <label>轻量模型（一般不用改）</label>
+          <input id="smallModel" type="text" list="modelList" />
+          <div class="hint">同上，用于标题生成等小任务的兜底</div>
+        </div>
+        <div>
+          <label>推理档位（一般不用改）</label>
+          <select id="defaultEffort">
+            <option value="low">low</option>
+            <option value="high">high</option>
+          </select>
+          <div class="hint">个别模型缺省档位被拒时自动补档用</div>
+        </div>
+        <div>
+          <label>指定账号（多账号才需要，一般留空）</label>
+          <input id="accountId" type="text" placeholder="留空 = 自动用默认账号" />
+          <div class="hint">DSH vault 存了多个 WorkBuddy 账号且想固定用某一个时才填</div>
+        </div>
+      </div>
+      <datalist id="modelList"></datalist>
+      <div class="models" id="modelsHint" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>CC GUI 接入</h2>
+      <div class="models">
+        供应商 Base URL 填 <code id="baseUrlCode">http://127.0.0.1:8787</code>（不要加 /v1），
+        API Key 与上方一致（没设就随便填），模型填 <code>deepseek-v4-pro</code> / <code>deepseek-v4-flash</code> 等。
+        凭据自动来自本机 WorkBuddy 桌面端登录态（或 DSH vault），每次调用消耗你账号积分。
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>实时日志</h2>
+      <div id="logbox"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

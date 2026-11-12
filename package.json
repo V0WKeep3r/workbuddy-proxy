@@ -1,0 +1,43 @@
+{
+  "name": "workbuddy-proxy-app",
+  "version": "1.0.0",
+  "description": "WorkBuddy -> Claude Code local protocol proxy with GUI",
+  "main": "main.mjs",
+  "type": "module",
+  "author": "xiaolin",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "cn.xiaolin.workbuddyproxy",
+    "productName": "WorkBuddyProxy",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": false,
+    "files": [
+      "main.mjs",
+      "proxy-core.mjs",
+      "preload.cjs",
+      "ui/**",
+      "vendor/**",
+      "icon.png",
+      "icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": ["portable"],
+      "icon": "icon.ico"
+    },
+    "portable": {
+      "artifactName": "WorkBuddyProxy.exe"
+    },
+    "compression": "maximum"
+  }
+}

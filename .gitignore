@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+npm-debug.log*
+icon-raw.png
+.DS_Store
+Thumbs.db
