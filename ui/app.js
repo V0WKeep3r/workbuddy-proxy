@@ -50,18 +50,32 @@ function appendLog(line) {
   box.scrollTop = box.scrollHeight;
 }
 
-async function refreshModels() {
-  const models = await window.wb.listModels();
-  const dl = $("modelList");
-  dl.innerHTML = "";
-  const chips = [];
-  for (const m of models) {
-    const opt = document.createElement("option");
-    opt.value = m.id;
-    dl.appendChild(opt);
-    chips.push(`<code>${m.id}</code>`);
+async function refreshModels(force = false) {
+  const btn = $("btnRefreshModels");
+  const hint = $("modelsHint");
+  btn.disabled = true;
+  hint.textContent = "正在从当前账号获取模型列表…";
+  try {
+    const models = await window.wb.listModels(force);
+    const dl = $("modelList");
+    dl.innerHTML = "";
+    hint.textContent = "";
+    hint.appendChild(document.createTextNode(models.length ? "实时模型： " : "未获取到模型，请确认 WorkBuddy 桌面端已登录"));
+    models.forEach((m, i) => {
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      dl.appendChild(opt);
+      if (i) hint.appendChild(document.createTextNode(" · "));
+      const code = document.createElement("code");
+      code.textContent = m.id;
+      code.title = m.name || m.id;
+      hint.appendChild(code);
+    });
+  } catch (error) {
+    hint.textContent = "模型列表获取失败：" + String(error?.message || error);
+  } finally {
+    btn.disabled = false;
   }
-  $("modelsHint").innerHTML = "可用模型： " + chips.join(" · ");
 }
 
 async function init() {
@@ -101,6 +115,7 @@ async function init() {
   });
 
   $("btnOpenLogs").addEventListener("click", () => window.wb.openLogs());
+  $("btnRefreshModels").addEventListener("click", () => refreshModels(true));
 }
 
 init();

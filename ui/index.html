@@ -119,14 +119,17 @@
         </div>
       </div>
       <datalist id="modelList"></datalist>
-      <div class="models" id="modelsHint" style="margin-top:10px"></div>
+      <div class="models" style="margin-top:10px;display:flex;align-items:flex-start;gap:8px">
+        <span id="modelsHint" style="flex:1"></span>
+        <button id="btnRefreshModels" type="button" style="padding:2px 8px;font-size:12px">刷新</button>
+      </div>
     </div>
 
     <div class="card">
       <h2>CC GUI 接入</h2>
       <div class="models">
         供应商 Base URL 填 <code id="baseUrlCode">http://127.0.0.1:8787</code>（不要加 /v1），
-        API Key 与上方一致（没设就随便填），模型填 <code>deepseek-v4-pro</code> / <code>deepseek-v4-flash</code> 等。
+        API Key 与上方一致（没设就随便填），模型可直接填下方实时列表中的 id。
         凭据自动来自本机 WorkBuddy 桌面端登录态（或 DSH vault），每次调用消耗你账号积分。
       </div>
     </div>

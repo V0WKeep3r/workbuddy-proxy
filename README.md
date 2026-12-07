@@ -20,14 +20,14 @@ WorkBuddy 上游（复用本机登录态与模型目录）
 
 1. 到 [Releases](../../releases) 下载 `WorkBuddyProxy.exe`
 2. 前提：本机已安装 **WorkBuddy 桌面端并登录**
-3. 双击运行，窗口状态显示「运行中」即可（默认端口 8787）
+3. 双击运行，窗口状态显示「运行中」即可（默认端口 8790，界面会显示实际端口）
 4. 在 CC GUI 里新增供应商：
 
 | 配置项 | 值 |
 |---|---|
-| Base URL | `http://127.0.0.1:8787`（**不要加 `/v1`**） |
+| Base URL | `http://127.0.0.1:8790`（**不要加 `/v1`**，以界面显示为准） |
 | API Key | 随便填（默认不校验） |
-| 模型 | `deepseek-v4-pro`（主力）/ `deepseek-v4-flash`（轻量） |
+| 模型 | `deepseek-v4-pro`（主力）/ `deepseek-v4.1-flash`（轻量）；界面「刷新」可拉取当前账号最新目录 |
 
 > Windows 若提示「已保护你的电脑」，点「更多信息 → 仍要运行」即可，exe 未做代码签名。
 
@@ -37,7 +37,8 @@ WorkBuddy 上游（复用本机登录态与模型目录）
 git clone https://github.com/xiaolin-zi/workbuddy-proxy.git
 cd workbuddy-proxy
 npm install
-npm run dist     # 产物在 dist/WorkBuddyProxy.exe
+npm run dist     # Windows：产物在 dist/WorkBuddyProxy.exe
+npm run dist:mac # macOS Apple Silicon：产物在 dist/mac-arm64/WorkBuddyProxy.app 及 zip
 ```
 
 需要 Node.js 18+。开发调试直接 `npm start`。
@@ -46,7 +47,7 @@ npm run dist     # 产物在 dist/WorkBuddyProxy.exe
 
 | 设置 | 说明 |
 |---|---|
-| 监听端口 | 默认 8787，被占用时改一个 |
+| 监听端口 | 默认 8790，被占用时改一个（界面上的 Base URL 会同步显示实际端口） |
 | API Key | 本机自用**留空**；仅用于防止同机其它程序随意调用 |
 | 主 / 轻量模型 | **一般不用改**。CC GUI 里填的真实模型 id 会原样透传，这两项只用于映射 `claude-*` 这类名字 |
 | 推理档位 | 不用管。个别模型缺省档位被上游拒绝时会自动补档重试 |
@@ -58,6 +59,7 @@ npm run dist     # 产物在 dist/WorkBuddyProxy.exe
 ## 特性
 
 - **完整协议翻译**：Anthropic ⇄ OpenAI 双向转换，支持 `tool_use` / `tool_result` / `thinking` 块
+- **动态模型目录**：`/v1/models` 与设置界面直接从当前 WorkBuddy 账号拉取最新模型（5 分钟缓存，失败时退回内置列表）
 - **流式输出**：SSE 逐块转成 Anthropic event 流
 - **零运行时依赖**：exe 自带全部依赖，不要求目标机器装 Node.js
 - **多账号隔离**：各人用各自的 WorkBuddy 账号，额度互不影响

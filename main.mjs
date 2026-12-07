@@ -25,12 +25,12 @@ if (!gotLock) {
 // ---------------------------------------------------------------------------
 // 数据目录 / 日志（从模块加载第一刻就落盘，任何早期崩溃都能留痕）
 // ---------------------------------------------------------------------------
-let DATA_DIR;
+// 固定使用项目自己的数据目录，避免与其它同名 WorkBuddyProxy 应用（其 userData
+// 目录里可能已有 config.json / sqlite）互相覆盖。
+const DATA_DIR = process.env.WBWB_DATA_DIR || path.join(app.getPath("appData"), "workbuddy-proxy-app");
 try {
-  DATA_DIR = app.getPath("userData");
-} catch {
-  DATA_DIR = APP_ROOT;
-}
+  app.setPath("userData", DATA_DIR);
+} catch { /* 极端情况下退回默认目录 */ }
 const LOG_DIR = path.join(DATA_DIR, "logs");
 fs.mkdirSync(LOG_DIR, { recursive: true });
 const LOG_FILE = path.join(LOG_DIR, "main.log");
@@ -59,10 +59,10 @@ pushLog(`app boot | isDev=${isDev} | DATA_DIR=${DATA_DIR} | APP_ROOT=${APP_ROOT}
 // ---------------------------------------------------------------------------
 const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 const DEFAULT_CONFIG = {
-  port: 8787,
+  port: 8790,
   apiKey: "",
   mainModel: "deepseek-v4-pro",
-  smallModel: "deepseek-v4-flash",
+  smallModel: "deepseek-v4.1-flash",
   defaultEffort: "low",
   accountId: "",
   autoStart: true,
@@ -269,10 +269,10 @@ ipcMain.handle("wb:openLogs", async () => {
   return true;
 });
 
-ipcMain.handle("wb:listModels", async () => {
+ipcMain.handle("wb:listModels", async (_e, force) => {
   try {
     const core = await import("./proxy-core.mjs");
-    return await core.listModels();
+    return await core.listModels(config, !!force);
   } catch (e) {
     return [];
   }

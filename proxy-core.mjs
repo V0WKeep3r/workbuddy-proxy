@@ -368,9 +368,77 @@ async function readRequestBody(req) {
 // 可启停的代理实例
 // ---------------------------------------------------------------------------
 let bundleCache = null;
-export async function listModels() {
+
+// 模型目录缓存：上游目录会随账号套餐/灰度变化，不能写死在代码里。
+// 成功结果缓存 5 分钟，失败时退回内置列表并只缓存 30 秒，避免每个请求都打上游。
+const MODEL_CACHE_TTL_MS = 5 * 60 * 1000;
+const MODEL_FALLBACK_TTL_MS = 30 * 1000;
+let modelCatalogCache = null;
+
+function normalizeModel(m) {
+  if (!m || typeof m.id !== "string" || !m.id) return null;
+  const out = {
+    id: m.id,
+    name: typeof m.name === "string" && m.name ? m.name : m.id,
+  };
+  if (Number.isFinite(m.contextWindow)) out.contextWindow = m.contextWindow;
+  if (Number.isFinite(m.maxTokens)) out.maxTokens = m.maxTokens;
+  if (typeof m.descriptionZh === "string" && m.descriptionZh) out.description = m.descriptionZh;
+  if (typeof m.supportsImages === "boolean") out.supportsImages = m.supportsImages;
+  if (typeof m.supportsToolCall === "boolean") out.supportsToolCall = m.supportsToolCall;
+  if (m.reasoning && Array.isArray(m.reasoning.supportedEfforts)) {
+    out.supportedEfforts = m.reasoning.supportedEfforts;
+  }
+  return out;
+}
+
+function staticModelList(bundle) {
+  return (bundle.w || []).map(normalizeModel).filter(Boolean);
+}
+
+/**
+ * 读取当前账号的实时模型目录。
+ * 优先调用上游 `/v3/config`（WorkBuddy 桌面端同款目录，含套餐/促销/推理档位等信息），
+ * 凭据不可用或上游失败时退回 bundle 内置列表，保证代理仍可用。
+ */
+async function fetchModelCatalog({ bundle, client, store, log, key, force = false }) {
+  const now = Date.now();
+  if (!force && modelCatalogCache && modelCatalogCache.key === key) {
+    const ttl = modelCatalogCache.source === "upstream" ? MODEL_CACHE_TTL_MS : MODEL_FALLBACK_TTL_MS;
+    if (now - modelCatalogCache.at < ttl) return modelCatalogCache;
+  }
+
+  let models;
+  let source = "upstream";
+  try {
+    const credential = await store.resolve();
+    const roster = await client.fetchModels(credential, AbortSignal.timeout(8000));
+    models = (Array.isArray(roster) ? roster : []).map(normalizeModel).filter(Boolean);
+    if (!models.length) throw new Error("upstream model catalog is empty");
+    if (log) log(`model catalog: ${models.length} models from WorkBuddy upstream`);
+  } catch (error) {
+    models = staticModelList(bundle);
+    source = "fallback";
+    if (log) log(`model catalog fallback (${String(error?.message || error)}); using bundled list`);
+  }
+
+  modelCatalogCache = { key, at: now, models, source };
+  return modelCatalogCache;
+}
+
+export async function listModels(cfg = {}, force = false) {
   if (!bundleCache) bundleCache = await loadBundle();
-  return (bundleCache.bundle.w || []).map((m) => ({ id: m.id, name: m.name, contextWindow: m.contextWindow }));
+  const { bundle } = bundleCache;
+  const { nt: WorkBuddyUpstreamClient, F: WorkBuddyCredentialStore } = bundle;
+  const client = new WorkBuddyUpstreamClient(() => {}, {}, {});
+  const store = new WorkBuddyCredentialStore({
+    region: cfg.region || "cn",
+    refresh: (c) => client.refreshToken(c),
+  });
+  if (cfg.accountId) store.selectAccount(cfg.accountId);
+  const key = `${cfg.region || "cn"}:${cfg.accountId || ""}`;
+  const catalog = await fetchModelCatalog({ bundle, client, store, log: null, key, force });
+  return catalog.models;
 }
 
 export async function startProxy(cfg, log) {
@@ -382,10 +450,9 @@ export async function startProxy(cfg, log) {
     yt: prepareChatBody,
     vt: perturbChannelFingerprints,
     st: forceNeutralHead,
-    w: FALLBACK_WORKBUDDY_MODELS,
   } = bundle;
 
-  const port = Number(cfg.port || 8787);
+  const port = Number(cfg.port || 8790);
   const client = new WorkBuddyUpstreamClient((message) => log(`[upstream] ${message}`), {}, {});
   const store = new WorkBuddyCredentialStore({ region: cfg.region || "cn", refresh: (c) => client.refreshToken(c) });
   if (cfg.accountId) store.selectAccount(cfg.accountId);
@@ -406,8 +473,31 @@ export async function startProxy(cfg, log) {
       return;
     }
     if (url.pathname === "/v1/models" || url.pathname === "/models") {
-      const models = (FALLBACK_WORKBUDDY_MODELS || []).map((m) => ({ id: m.id, object: "model", name: m.name }));
-      res.writeHead(200, { "Content-Type": "application/json" });
+      const catalog = await fetchModelCatalog({
+        bundle,
+        client,
+        store,
+        log,
+        key: `${cfg.region || "cn"}:${cfg.accountId || ""}:${port}`,
+        force: url.searchParams.get("refresh") === "1",
+      });
+      const models = catalog.models.map((m) => ({
+        object: "model",
+        id: m.id,
+        name: m.name,
+        display_name: m.name,
+        ...(m.contextWindow ? { context_window: m.contextWindow } : {}),
+        ...(m.maxTokens ? { max_tokens: m.maxTokens } : {}),
+        ...(m.description ? { description: m.description } : {}),
+        ...(typeof m.supportsImages === "boolean" ? { supports_images: m.supportsImages } : {}),
+        ...(typeof m.supportsToolCall === "boolean" ? { supports_tool_call: m.supportsToolCall } : {}),
+        ...(m.supportedEfforts ? { supported_efforts: m.supportedEfforts } : {}),
+      }));
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "X-Model-Source": catalog.source,
+      });
       res.end(JSON.stringify({ object: "list", data: models }));
       return;
     }

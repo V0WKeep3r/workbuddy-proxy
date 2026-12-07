@@ -8,15 +8,18 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "dist:mac": "electron-builder --mac --arm64"
   },
   "devDependencies": {
-    "electron": "^34.0.0",
+    "electron": "^33.4.11",
     "electron-builder": "^25.1.8"
   },
   "build": {
     "appId": "cn.xiaolin.workbuddyproxy",
     "productName": "WorkBuddyProxy",
+    "electronVersion": "33.4.11",
+    "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "dist"
     },
@@ -34,6 +37,15 @@
     "win": {
       "target": ["portable"],
       "icon": "icon.ico"
+    },
+    "mac": {
+      "target": [
+        { "target": "zip", "arch": ["arm64"] }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "icon.png",
+      "identity": null,
+      "hardenedRuntime": false
     },
     "portable": {
       "artifactName": "WorkBuddyProxy.exe"
